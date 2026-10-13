@@ -1,0 +1,29 @@
+.mobile-appbar,.drawer-close { display: none; }
+.sidebar-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.drawer-backdrop { position: fixed; inset: 0; z-index: 70; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--backdrop); backdrop-filter: blur(2px); cursor: pointer; }
+.installed-status { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--accent-soft); color: var(--accent-soft-foreground); font-size: 12px; font-weight: 600; }
+@media (max-width:650px) {
+  .mobile-appbar { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 45; min-height: 64px; padding: calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left)); background: var(--surface); color: var(--foreground); border-bottom: 1px solid var(--border); }
+  .mobile-appbar .brand { font-size: 21px; }
+  .mobile-appbar .brand img { width: 34px; height: 34px; }
+  .menu-button,.drawer-close { display: inline-grid; place-items: center; width: 44px; min-width: 44px; min-height: 44px; padding: 10px; color: var(--foreground); background: var(--default); }
+  .menu-button svg { width: 22px; height: 22px; }
+  .drawer-close { font-size: 22px; }
+  .layout > .app-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 80; display: flex; width: min(320px, calc(100vw - 48px)); height: 100dvh; padding: max(22px, env(safe-area-inset-top)) 20px max(22px, env(safe-area-inset-bottom)); border-right: 1px solid var(--border); border-bottom: 0; background: var(--surface); overflow-y: auto; overscroll-behavior: contain; transform: translateX(-105%); visibility: hidden; transition: transform 220ms ease; }
+  .layout > .app-sidebar[data-open="true"] { transform: translateX(0); visibility: visible; }
+  .app-sidebar .brand { font-size: 22px; }
+  .app-sidebar .brand img { width: 36px; height: 36px; }
+  .app-sidebar .brand-sub { display: block; margin: 9px 0 30px 46px; }
+  .app-sidebar nav,.worker-layout .app-sidebar nav { display: flex; flex-direction: column; overflow: visible; gap: 8px; margin-top: 0; }
+  .app-sidebar nav a { padding: 13px 15px; font-size: 14px; white-space: normal; }
+  .app-sidebar .aside-bottom { display: grid; gap: 12px; margin-top: auto; padding-top: 28px; font-size: 12px; }
+  .app-sidebar .aside-bottom p { font-size: 12px; margin: 0; }
+  .app-sidebar .aside-bottom .button { width: 100%; min-height: 44px; padding: 10px 14px; font-size: 12px; }
+  .app-sidebar .connection { font-size: 12px; }
+  .layout > main { padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); }
+  html.drawer-open { overflow: hidden; }
+}
+@media (max-width:360px) { .layout > .app-sidebar { padding-inline: 16px; } .app-sidebar .brand { font-size: 20px; gap: 8px; } .app-sidebar .brand img { width: 32px; height: 32px; } }
+@media (min-width:651px) { .drawer-backdrop { display: none !important; } }
+@media (prefers-reduced-motion:reduce) { .layout > .app-sidebar { transition: none; } }
+@media print { .mobile-appbar,.drawer-backdrop,.drawer-close { display: none !important; } }

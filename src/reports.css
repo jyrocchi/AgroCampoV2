@@ -1,0 +1,10 @@
+.report-pagination { display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; margin: 20px 0; font-size: 12px; color: var(--muted); }
+.report-pagination button { min-height: 44px; }
+.photo-loading { padding: 45px 12px; text-align: center; color: var(--muted); font-size: 13px; }
+.print-only { display: none; }
+@media print {
+  .report-pagination { display: none !important; }
+  body.printing-report .layout { display: none !important; }
+  body.printing-report #print-report { display: block; }
+  #print-report { margin: 0; padding: 0; color: #111; background: #fff; }
+}

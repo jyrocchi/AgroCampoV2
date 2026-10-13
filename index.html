@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="es" data-theme="dark" data-palette="mint">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="theme-color" content="#050606"/>
+  <meta name="description" content="Control de campos y registro de labores agrícolas"/>
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem('agrocamp-theme') === 'light' ? 'light' : 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; } document.documentElement.classList.add(document.documentElement.dataset.theme); document.querySelector('meta[name="theme-color"]').content = document.documentElement.dataset.theme === 'dark' ? '#050606' : '#f4f5f5';</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="icon" href="/icon.svg"/>
+  <link rel="apple-touch-icon" href="/icon-192.png"/>
+  <title>AgroCamp · Gestión agrícola</title>
+</head>
+<body><div id="app"></div><script type="module" src="/src/main.js"></script></body>
+</html>

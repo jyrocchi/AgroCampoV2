@@ -1,0 +1,147 @@
+/* HeroUI Theme Builder / Mint. Valores oficiales consultados en heroui.com/themes.
+   Acento común: oklch(82% 0.12 155). La capa visual usa @heroui/styles. */
+:root[data-theme] {
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --radius: 0.5rem;
+  --field-radius: 0.75rem;
+  --accent: oklch(82% 0.12 155);
+  --accent-foreground: oklch(15% 0.024 155);
+  --background: oklch(97.02% 0.0015 155);
+  --foreground: oklch(21.03% 0.0015 155);
+  --surface: oklch(100% 0.0008 155);
+  --surface-foreground: var(--foreground);
+  --surface-secondary: oklch(95.24% 0.0012 155);
+  --surface-tertiary: oklch(93.73% 0.0012 155);
+  --overlay: oklch(100% 0.0004 155);
+  --overlay-foreground: var(--foreground);
+  --muted: oklch(55.17% 0.003 155);
+  --default: oklch(94% 0.0015 155);
+  --default-foreground: var(--foreground);
+  --border: oklch(90% 0.0015 155);
+  --separator: oklch(92% 0.0015 155);
+  --field-background: var(--surface);
+  --field-foreground: var(--foreground);
+  --field-placeholder: var(--muted);
+  --success: oklch(73.29% 0.1941 138.95);
+  --success-foreground: oklch(21.03% 0.0059 138.95);
+  --warning: oklch(78.19% 0.159 60.47);
+  --warning-foreground: oklch(21.03% 0.0059 60.47);
+  --danger: oklch(65.32% 0.2335 13.88);
+  --danger-foreground: oklch(99.11% 0 0);
+  --focus: var(--accent);
+  --link: var(--foreground);
+  --green: var(--accent);
+  --raised: var(--surface-secondary);
+  --accent-soft: color-mix(in oklab, var(--accent) 15%, transparent);
+  --accent-soft-foreground: color-mix(in oklab, var(--accent) 35%, var(--foreground) 65%);
+  --field-border: color-mix(in oklab, var(--foreground) 40%, var(--surface) 60%);
+  --agrocamp-focus: color-mix(in oklab, var(--accent) 45%, var(--foreground) 55%);
+  font-family: var(--font-sans);
+  color: var(--foreground);
+  background: var(--background);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: oklch(12% 0.0015 155);
+  --foreground: oklch(99.11% 0.0015 155);
+  --surface: oklch(21.03% 0.003 155);
+  --surface-secondary: oklch(25.7% 0.0023 155);
+  --surface-tertiary: oklch(27.21% 0.0023 155);
+  --overlay: var(--surface);
+  --muted: oklch(70.5% 0.003 155);
+  --default: oklch(27.4% 0.0015 155);
+  --border: oklch(28% 0.0015 155);
+  --separator: oklch(25% 0.0015 155);
+  --warning: oklch(82.03% 0.1392 64.48);
+  --danger: oklch(59.4% 0.1973 12.77);
+  --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
+  --accent-soft-foreground: color-mix(in oklab, var(--accent) 80%, var(--foreground) 30%);
+  --agrocamp-focus: var(--accent);
+}
+body { font-family: var(--font-sans); background: var(--background); color: var(--foreground); }
+:is(h1,h2,h3,strong,.brand) { font-family: var(--font-sans); }
+h1 { font-weight: 700; text-wrap: balance; }
+h2,h3 { font-weight: 600; }
+strong { font-weight: 650; }
+a { color: var(--link); }
+.brand { color: var(--foreground); letter-spacing: -0.6px; }
+:is(aside,.today,.metrics article,.field-card,.table-wrap,.empty,.report-filters,.entry-form,.pending-item,.login) {
+  background: var(--surface);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.card { gap: 0; border-radius: min(32px, calc(var(--radius) * 3)); box-shadow: var(--surface-shadow); }
+.field-card { padding: 25px; }
+:is(.metrics article,.field-card,.entry-form,.login) { border: 1px solid var(--border); }
+.entry-form { display: grid; gap: 20px; }
+.metrics strong,.progress-caption strong,td { font-variant-numeric: tabular-nums; }
+:is(nav a,.eyebrow,.metrics span,.steps li,.card-note p,footer,.hint,.photo-picker span,.entry-intro p) { color: var(--muted); }
+nav a.selected { background: var(--accent-soft); color: var(--foreground); box-shadow: inset 3px 0 var(--accent); }
+nav a:hover { background: var(--default-hover); color: var(--foreground); }
+.connection { color: var(--success-soft-foreground); }
+.connection.offline { color: var(--warning-soft-foreground); }
+.demo-banner { background: var(--warning-soft); border-color: var(--border); color: var(--warning-soft-foreground); }
+.field-icon { background: var(--accent-soft); color: var(--accent-soft-foreground); border-radius: calc(var(--radius) * 1.5); }
+.badge { background: var(--default); color: var(--default-foreground); }
+.badge.progress { background: var(--warning-soft); color: var(--warning-soft-foreground); }
+.badge.complete { background: var(--success-soft); color: var(--success-soft-foreground); }
+.steps li > span { border-color: var(--border-tertiary); }
+.steps .current { color: var(--warning-soft-foreground); }
+.steps .current > span { background: var(--warning-soft); border-color: var(--warning-soft); }
+.steps .done { color: var(--success-soft-foreground); }
+.steps .done > span { background: var(--success-soft); border-color: var(--success-soft); }
+.stage,.card-note { border-color: var(--separator); }
+.progress-track { background: var(--default); }
+.progress-fill { background: var(--accent); }
+.progress-caption strong { color: var(--foreground); }
+.button { border-radius: 999px; height: auto; min-height: 36px; padding: 10px 16px; }
+#login-form button[type="submit"],.entry-form .submit { width: 100%; min-height: 44px; }
+.primary { background: var(--accent); color: var(--accent-foreground); }
+.primary:hover { background: var(--accent-hover); }
+.secondary { background: var(--default); color: var(--accent-soft-foreground); }
+.secondary:hover { background: var(--default-hover); }
+:is(.danger,.stage-tools button[data-action="archive-task"]) { background: var(--danger-soft); color: var(--danger-soft-foreground); }
+:is(.danger,.stage-tools button[data-action="archive-task"]):hover { background: var(--danger-soft-hover); }
+.text-button { color: var(--link); }
+.icon-button { background: var(--accent-soft); color: var(--accent-soft-foreground); border-radius: var(--radius); padding: 4px; min-height: 32px; min-width: 32px; }
+.icon-button:hover { background: var(--accent-soft-hover); }
+.card-actions .button { padding: 8px 12px; }
+.theme-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; }
+.theme-toggle > span:first-child { font-size: 19px; line-height: 1; }
+.login-theme { display: flex; justify-content: flex-end; margin-bottom: 18px; }
+:is(button,a,input,select,textarea):focus-visible { outline: 2px solid var(--agrocamp-focus); outline-offset: 3px; }
+:is(button,a) { touch-action: manipulation; -webkit-tap-highlight-color: var(--accent-soft); }
+th { background: var(--surface-secondary); color: var(--muted); font-weight: 600; }
+td { border-color: var(--separator); }
+.cycle-closure-row { background: var(--success-soft); }
+.empty { border-color: var(--border-secondary); padding: 40px; }
+.empty span { color: var(--accent-soft-foreground); }
+.empty h3 { margin: 12px 0; }
+:is(input,select,textarea) { background: var(--field-background); color: var(--field-foreground); border-color: var(--field-border); border-radius: var(--field-radius); box-shadow: var(--field-shadow); }
+:is(input,select,textarea):hover { background: var(--field-hover); }
+:is(input,textarea)::placeholder { color: var(--field-placeholder); opacity: 1; }
+select option { background: var(--overlay); color: var(--foreground); }
+input[readonly] { background: var(--default); color: var(--default-foreground); }
+.photo-picker { background: var(--surface-secondary); border-color: var(--border-tertiary); }
+.photo-picker input { background: transparent; box-shadow: none; }
+input::file-selector-button { background: var(--default); color: var(--default-foreground); border: 1px solid var(--border); border-radius: var(--radius); padding: 7px 10px; }
+:is(#modal-error,#login-error) { color: var(--danger-soft-foreground); }
+dialog { margin: auto; background: var(--overlay); color: var(--overlay-foreground); border: 1px solid var(--border); border-radius: calc(var(--radius) * 3); box-shadow: var(--overlay-shadow); overscroll-behavior: contain; }
+dialog::backdrop { background: var(--backdrop); }
+.modal-heading button { background: transparent; min-width: 32px; color: var(--foreground); }
+.toast { background: var(--accent); color: var(--accent-foreground); box-shadow: var(--overlay-shadow); border: 1px solid var(--border); }
+.toast.error { background: var(--danger-soft); color: var(--danger-soft-foreground); }
+.pending-item span { color: var(--warning-soft-foreground); }
+.photo-dialog .full-photo { background: var(--background); }
+.login h1 { margin-bottom: 10px; }
+.login p { margin-top: 10px; }
+@media (max-width:650px) { .field-card { padding: 20px; } }
+@media (prefers-reduced-motion:reduce) { .progress-fill,.button,.input,.textarea { transition: none; } }
+@media print {
+  :root[data-theme] { color-scheme: light; background: #fff; color: #111; --foreground: #111; --background: #fff; --muted: #444; --surface: #fff; --surface-secondary: #fff; --separator: #ddd; }
+  body { background: #fff; color: #111; }
+  :is(.table-wrap,th,td,.cycle-closure-row,.field-card,.metrics article) { background: #fff; color: #111; box-shadow: none; }
+  :is(.badge,.badge.complete,.badge.progress) { background: #fff; color: #111; border: 1px solid #bbb; }
+  .theme-toggle,.login-theme { display: none !important; }
+}

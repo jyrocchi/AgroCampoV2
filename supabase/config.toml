@@ -1,0 +1,10 @@
+project_id = "AgroCamp"
+
+# La función comprueba el JWT de usuario con auth.getUser() y exige rol admin.
+# La clave publishable no es un JWT; se evita el verificador JWT legacy del gateway.
+[functions.manage-worker]
+verify_jwt = false
+
+# Entrada pública de autenticación: exige RUT y contraseña válidos en Supabase Auth.
+[functions.login-with-rut]
+verify_jwt = false
