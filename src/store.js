@@ -48,6 +48,13 @@ export async function load({ fresh = false } = {}) {
   if (!cached && version === peopleVersion) peopleCache = { ...people, scope, expires: Date.now() + 5 * 60 * 1000 };
   return { fields: fields.data, workers: people.workers, profiles: people.profiles, reports: [] };
 }
+// HEAD returns only the count: people overview never downloads the report history.
+export async function getWorkReportCount() {
+  if (!cloud) return demo.reports.filter(r => r.kind !== 'cycle_closed').length;
+  const { count, error } = await supabase.from('reports').select('id', { count: 'exact', head: true }).eq('kind', 'work');
+  if (error) throw error;
+  return count;
+}
 export async function getDashboardSummary() {
   if (cloud) { const { data, error } = await supabase.rpc('dashboard_summary'); if (error) throw error; return data; }
   const reports = [...demo.reports].sort(sortReports);

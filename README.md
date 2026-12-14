@@ -2,6 +2,41 @@
 
 PWA instalable para administración agrícola en PC y registro de jornadas en celular. React no es necesario para este primer MVP: interfaz modular con Vite y JavaScript, Supabase y Cloudflare Pages.
 
+## Capturas de pantalla
+
+La aplicación usa el preset **Mint** de HeroUI v3 con modo oscuro y claro. Las capturas siguientes muestran las vistas principales en ambos temas, en escritorio y en móvil (390 × 844).
+
+### Escritorio · Modo oscuro
+
+| Resumen | Reportes | Trabajadores | Administradores |
+|---|---|---|---|
+| ![Resumen oscuro](AgroCamp-mint-resumen-oscuro.png) | ![Reportes oscuro](AgroCamp-mint-reportes-oscuro.png) | ![Trabajadores oscuro](AgroCamp-mint-workers-oscuro.png) | ![Administradores oscuro](AgroCamp-mint-admins-oscuro.png) |
+
+### Escritorio · Modo claro
+
+| Resumen | Reportes | Trabajadores | Administradores |
+|---|---|---|---|
+| ![Resumen claro](AgroCamp-mint-resumen-claro.png) | ![Reportes claro](AgroCamp-mint-reportes-claro.png) | ![Trabajadores claro](AgroCamp-mint-workers-claro.png) | ![Administradores claro](AgroCamp-mint-admins-claro.png) |
+
+### Móvil · Modo oscuro
+
+| Resumen | Reportes | Trabajadores | Administradores |
+|---|---|---|---|
+| ![Resumen móvil oscuro](AgroCamp-movil-reportes-oscuro.png) | ![Reportes móvil oscuro](AgroCamp-movil-reportes-oscuro.png) | ![Trabajadores móvil oscuro](AgroCamp-movil-workers-oscuro.png) | ![Administradores móvil oscuro](AgroCamp-movil-admins-oscuro.png) |
+
+### Móvil · Modo claro
+
+| Resumen | Reportes | Trabajadores | Administradores |
+|---|---|---|---|
+| ![Resumen móvil claro](AgroCamp-movil-reportes-claro.png) | ![Reportes móvil claro](AgroCamp-movil-reportes-claro.png) | ![Trabajadores móvil claro](AgroCamp-movil-workers-claro.png) | ![Administradores móvil claro](AgroCamp-movil-admins-claro.png) |
+
+### Vista de trabajador (Registro de jornada)
+
+| Móvil modo oscuro | Móvil modo claro |
+|---|---|
+| ![Registro oscuro](AgroCamp-movil.png) | ![Registro claro](AgroCamp-movil.png) |
+
+
 ## Probar en el PC
 
 ### Vista nocturna

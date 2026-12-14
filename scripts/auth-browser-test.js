@@ -23,6 +23,8 @@ try {
   };
   const calls = [];
   const uploads = [], registrations = [];
+  let releaseUpload;
+  const uploadGate = new Promise(resolve => { releaseUpload = resolve; });
   await context.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
     if (!url.hostname.endsWith('.supabase.co')) return route.continue();
@@ -47,6 +49,7 @@ try {
       assert.ok(!body.includes(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])));
       assert.ok(request.headers()['content-type']?.includes('image/jpeg') || body.toString('latin1').includes('image/jpeg'));
       uploads.push(body.length);
+      await uploadGate;
       return reply({ Key: url.pathname.replace('/storage/v1/object/', ''), Id: 'mock-photo' });
     }
     if (url.pathname === '/rest/v1/rpc/submit_report') {
@@ -70,6 +73,12 @@ try {
     }
     if (url.pathname === '/rest/v1/workers') return reply(accounts.filter(a => a.user_id === activeId || profiles.find(p => p.id === activeId)?.role === 'admin'));
     if (url.pathname === '/rest/v1/fields') return reply([{ id: '20000000-0000-0000-0000-000000000001', name: 'Campo de prueba', active: true, tasks: [{ id: '30000000-0000-0000-0000-000000000001', name: 'Riego', active: true }], current_task: null, cycle: 1, closed: false }]);
+    if (url.pathname === '/rest/v1/reports' && request.method() === 'HEAD') {
+      assert.equal(url.searchParams.get('kind'), 'eq.work');
+      assert.equal(url.searchParams.get('select'), 'id');
+      assert.ok(request.headers().prefer.includes('count=exact'));
+      return route.fulfill({ status: 200, headers: { ...headers, 'Content-Range': '*/37', 'Access-Control-Expose-Headers': 'Content-Range' } });
+    }
     if (url.pathname === '/rest/v1/reports') return reply([]);
     throw new Error(`Petición inesperada: ${request.method()} ${url.pathname}`);
   });
@@ -82,6 +91,8 @@ try {
   await page.locator('input[name=password]').fill('incorrecta');
   await page.getByRole('button', { name: 'Ingresar', exact: false }).click();
   await page.getByText('RUT o contraseña incorrectos, o cuenta no habilitada.', { exact: true }).waitFor();
+  await page.locator('#loading-status').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#login-form button[type=submit]').isEnabled(), true);
   await page.locator('input[name=password]').fill('Password123!');
   await page.getByRole('button', { name: 'Ingresar', exact: false }).click();
   await page.getByRole('heading', { name: 'Mi jornada', exact: true }).waitFor();
@@ -91,7 +102,15 @@ try {
   await page.locator('select[name=task]').selectOption({ label: 'Riego' });
   await page.locator('input[name=photo]').setInputFiles('public/icon-192.png');
   await page.getByRole('button', { name: 'Enviar registro', exact: false }).click();
+  await page.locator('#loading-status').filter({ hasText: 'Enviando registro' }).waitFor();
+  assert.equal(await page.locator('#entry-form button[type=submit]').isDisabled(), true);
+  assert.equal(await page.locator('#entry-form button[type=submit] .loading-spinner').isVisible(), true);
+  assert.equal(await page.locator('#entry-form').getAttribute('aria-busy'), 'true');
+  await page.locator('#entry-form').evaluate(form => form.requestSubmit());
+  releaseUpload();
   await page.getByRole('status').filter({ hasText: 'Registro recibido' }).waitFor();
+  await page.locator('#loading-status').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#entry-form button[type=submit]').isEnabled(), true);
   assert.equal(uploads.length, 1); assert.equal(registrations.length, 1);
   await page.evaluate(() => { location.hash = 'admins'; });
   await page.getByRole('heading', { name: 'Mi jornada', exact: true }).waitFor();
@@ -100,6 +119,9 @@ try {
   await page.locator('input[name=password]').fill('Password123!');
   await page.getByRole('button', { name: 'Ingresar', exact: false }).click();
   await page.getByRole('link', { name: 'Administradores', exact: false }).waitFor();
+  await page.getByRole('link', { name: 'Trabajadores', exact: true }).click();
+  await page.locator('.people-layout[data-page="workers"] .people-panel').waitFor();
+  assert.equal(await page.locator('.people-metrics strong').nth(2).textContent(), '37');
   await page.getByRole('link', { name: 'Administradores', exact: false }).click();
   await page.getByRole('button', { name: 'Añadir administrador', exact: false }).click();
   await page.locator('dialog input[name=rut]').fill('11.111.111-1');

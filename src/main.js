@@ -7,11 +7,15 @@ import { initializeInstallTracking, installationControl, requestInstallation } f
 import { initializeTheme, themeButton, toggleTheme, applyHeroStyles } from './theme.js';
 import { registerSW } from 'virtual:pwa-register';
 import { get, set } from 'idb-keyval';
-import { cloud, supabase, load, save, saveWorker, signInWithRut, enqueue, queue, syncQueue, getDashboardSummary, getReportPage, getAllReports, getPhotoUrl } from './store.js';
+import { cloud, supabase, load, save, saveWorker, signInWithRut, enqueue, queue, syncQueue, getDashboardSummary, getWorkReportCount, getReportPage, getAllReports, getPhotoUrl } from './store.js';
 import { REPORT_PAGE_SIZE } from './report-query.js';
 import './reports.css';
+import './visual.css';
+import './people.css';
+import { visualIcon, metricCards, reportMetrics } from './presentation.js';
 import { uid, defaultTasks, normalizeRut, validRut, localDay, periodRange } from './domain.js';
 import { optimizePhoto, formatPhotoSize } from './images.js';
+import { beginLoading, withLoading, spinner } from './loading.js';
 initializeTheme();
 registerSW({ immediate: true });
 const app = document.querySelector('#app');
@@ -33,17 +37,19 @@ function shell(content) {
   const mobile = role === 'worker';
   closeSidebar(false);
   const home = mobile ? '#entry' : '#dashboard';
+  const descriptions = { dashboard: 'Vista general de tus campos, actividades y equipo de trabajo.', reports: 'Consulta y revisa toda la actividad registrada en tus campos de manera simple y organizada.', workers: 'Administra las personas que registran el trabajo diario.', admins: 'Gestiona los accesos y permisos del equipo administrador.' };
+  const people = !mobile && ['workers', 'admins'].includes(page);
   const brand = `<a class="brand" href="${home}" translate="no"><img src="/icon.svg" width="38" height="38" alt=""/>AgroCamp</a>`;
-  app.innerHTML = `<div class="layout ${mobile ? 'worker-layout' : ''}">
+  app.innerHTML = `<div class="layout ${mobile ? 'worker-layout' : ''} ${!mobile && descriptions[page] ? 'visual-layout' : ''} ${people ? 'people-layout' : ''}" data-page="${page}">
     <div class="mobile-appbar"><button type="button" id="open-menu" class="secondary menu-button" data-action="open-menu" aria-label="Abrir menú" aria-controls="app-sidebar" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>${brand}</div>
     <aside id="app-sidebar" class="app-sidebar" aria-label="Menú principal">
       <div class="sidebar-heading">${brand}<button type="button" id="close-menu" class="secondary drawer-close" data-action="close-menu" aria-label="Cerrar menú"><span aria-hidden="true">×</span></button></div>
       <span class="brand-sub">GESTIÓN AGRÍCOLA</span>
-      <nav aria-label="Secciones">${mobile ? '<a class="selected" href="#entry">＋ Registrar jornada</a>' : [['dashboard', '◈', 'Resumen'], ['workers', '♧', 'Trabajadores'], ['admins', '◇', 'Administradores'], ['reports', '▤', 'Reportes']].map(([key, icon, label]) => `<a href="#${key}" class="${page === key ? 'selected' : ''}"><span aria-hidden="true">${icon}</span> ${label}</a>`).join('')}</nav>
+      <nav aria-label="Secciones">${mobile ? '<a class="selected" href="#entry">＋ Registrar jornada</a>' : [['dashboard', 'home', 'Resumen'], ['workers', 'people', 'Trabajadores'], ['admins', 'shield', 'Administradores'], ['reports', 'report', 'Reportes']].map(([key, icon, label]) => `<a href="#${key}" class="${page === key ? 'selected' : ''}" ${page === key ? 'aria-current="page"' : ''}>${visualIcon(icon)} ${label}</a>`).join('')}</nav>
       <div class="aside-bottom">${themeButton()}<span class="connection ${navigator.onLine ? '' : 'offline'}">● ${navigator.onLine ? 'Conectado' : 'Sin conexión'}</span><p>${cloud ? 'Supabase conectado' : 'Demostración · datos en este dispositivo'}</p><div class="install-control">${installationControl()}</div>${!cloud ? button(mobile ? 'Ver administrador' : 'Vista trabajador', 'switch') : button('Cerrar sesión', 'logout')}</div>
     </aside>
     <button type="button" class="drawer-backdrop" data-action="close-menu" aria-label="Cerrar menú" tabindex="-1" hidden></button>
-    <main><header><div><span class="eyebrow">${mobile ? 'REGISTRO EN TERRENO' : 'PANEL ADMINISTRATIVO'}</span><h1>${mobile ? 'Mi jornada' : ({ dashboard: 'Tu campo, al día', fields: 'Administrar campos', workers: 'Tu equipo', admins: 'Administradores', reports: 'Reportes de actividad' }[page])}</h1></div><span class="today">${date(localDay())}</span></header>${!cloud ? '<div class="demo-banner">Modo demostración: los datos se guardan solo en este navegador. Configura Supabase para compartirlos entre dispositivos.</div>' : ''}${content}<footer>AgroCamp · Cultivando una gestión más simple</footer></main>
+    <main><header><div><span class="eyebrow">${mobile ? 'REGISTRO EN TERRENO' : 'PANEL ADMINISTRATIVO'}</span><h1>${mobile ? 'Mi jornada' : ({ dashboard: 'Tu campo, al día', fields: 'Administrar campos', workers: 'Tu equipo', admins: 'Administradores', reports: 'Reportes de actividad' }[page])}</h1>${!mobile && descriptions[page] ? `<p class="page-description">${descriptions[page]}</p>` : ''}</div><span class="today">${visualIcon('calendar')}${date(localDay())}</span></header>${!cloud ? '<div class="demo-banner">Modo demostración: los datos se guardan solo en este navegador. Configura Supabase para compartirlos entre dispositivos.</div>' : ''}${content}<footer>AgroCamp · Cultivando una gestión más simple</footer></main>
   </div><div id="toast" class="toast" role="status" aria-live="polite"></div><dialog id="modal"></dialog>`;
   app.onclick = handleClick;
   applyHeroStyles(app);
@@ -59,7 +65,7 @@ async function render() {
   if (role === 'worker') return renderEntry(version);
   if (page === 'dashboard' || page === 'fields') {
     try {
-      const summary = await getDashboardSummary();
+      const summary = await withLoading('Actualizando resumen…', () => getDashboardSummary());
       if (version !== viewVersion || currentPage !== page || role !== 'admin' || !data) return;
       data.fields = summary.fields; data.reports = summary.recent; data.dashboard = summary;
       data.lastByField = summary.last_by_field;
@@ -70,17 +76,33 @@ async function render() {
   }
   if (page === 'dashboard') {
     const progressing = activeFields().filter(f => f.current_task && !f.closed).length;
-    shell(`<div class="metrics"><article><span>Campos activos</span><strong>${activeFields().length}</strong><small>Un lugar para cada cultivo</small></article><article><span>En proceso</span><strong>${progressing}</strong><small>Etapas que siguen avanzando</small></article><article><span>Trabajadores</span><strong>${data.dashboard?.workers ?? activeWorkers().length}</strong><small>Personas en tu equipo</small></article><article><span>Registros de hoy</span><strong>${data.dashboard?.today_count ?? 0}</strong><small>Información desde terreno</small></article></div><div class="section-title"><h2>Estado de los campos</h2><a href="#fields">Administrar campos →</a></div><div class="field-grid">${activeFields().map(f => fieldCard(f)).join('') || empty('Añade tu primer campo para comenzar.')}</div><div class="section-title"><h2>Últimos registros</h2><a href="#reports">Ver todos →</a></div>${reportTable(data.reports)}`);
+    shell(`${metricCards([['sprout', 'Campos activos', activeFields().length, 'Un lugar para cada cultivo'], ['process', 'En proceso', progressing, 'Etapas que siguen avanzando', true], ['people', 'Trabajadores', data.dashboard?.workers ?? activeWorkers().length, 'Personas en tu equipo'], ['report', 'Registros de hoy', data.dashboard?.today_count ?? 0, 'Información desde terreno', true]])}<div class="section-title"><h2>Estado de los campos</h2><a href="#fields">Administrar campos →</a></div><div class="field-grid">${activeFields().map(f => fieldCard(f)).join('') || empty('Añade tu primer campo para comenzar.')}</div><div class="section-title"><h2>Últimos registros</h2><a href="#reports">Ver todos →</a></div>${reportTable(data.reports)}`);
   } else if (page === 'fields') {
     shell(`<div class="section-title"><p>Etapas independientes para cada campo. El historial se conserva al archivar.</p><div class="section-actions">${button('＋ Agregar campo', 'new-field', '', 'primary')}${button('← Volver al resumen', 'leave-fields')}</div></div><div class="field-grid">${activeFields().map(f => fieldCard(f, true)).join('') || empty('Todavía no hay campos activos.')}</div>`);
-  } else if (page === 'workers' || page === 'admins') renderPeople(page === 'admins' ? 'admin' : 'worker');
+  } else if (page === 'workers' || page === 'admins') await renderPeople(page === 'admins' ? 'admin' : 'worker', version);
   else await renderReports();
 }
-function renderPeople(accountRole) {
+async function renderPeople(accountRole, version) {
   const admin = accountRole === 'admin';
   const accounts = admin ? data.workers.filter(w => w.active && w.role === 'admin') : activeWorkers();
   const pending = admin ? (data.profiles || []).filter(p => p.role === 'admin' && !data.workers.some(w => w.user_id === p.id)) : [];
-  shell(`<div class="section-title"><p>${admin ? 'El RUT identifica la cuenta; sus permisos se verifican en el servidor.' : 'Administra las personas que registran el trabajo diario.'}</p>${button(admin ? '＋ Añadir administrador' : '＋ Añadir trabajador', admin ? 'new-admin' : 'new-worker', '', 'primary')}</div>${pending.length ? '<div class="demo-banner">Las cuentas creadas con correo deben asociarse a un RUT para usar el nuevo ingreso. Su contraseña actual se conserva.</div>' : ''}<div class="table-wrap"><table><thead><tr><th>${admin ? 'Administrador' : 'Trabajador'}</th><th>RUT</th><th>N.º celular</th><th>Acciones</th></tr></thead><tbody>${accounts.map(w => `<tr><td><strong>${escape(w.name)}</strong>${cloud && w.user_id === user.id ? '<small>Tu cuenta</small>' : ''}</td><td>${escape(w.rut)}</td><td>${escape(w.phone)}</td><td class="actions">${button('Editar', admin ? 'edit-admin' : 'edit-worker', w.id)}${cloud && w.user_id === user.id ? '' : button('Eliminar', admin ? 'archive-admin' : 'archive-worker', w.id, 'danger')}</td></tr>`).join('')}${pending.map(p => `<tr><td><strong>${p.id === user?.id ? 'Mi cuenta actual' : 'Administrador existente'}</strong></td><td>Por asociar</td><td>—</td><td>${button('Asociar RUT', 'bind-admin', p.id)}</td></tr>`).join('')}${!accounts.length && !pending.length ? `<tr><td colspan="4">No hay ${admin ? 'administradores' : 'trabajadores'} activos.</td></tr>` : ''}</tbody></table></div>`);
+  const reportCount = admin ? null : await withLoading('Cargando equipo…', () => getWorkReportCount()).catch(() => null);
+  if (version !== viewVersion || role !== 'admin' || !data) return;
+  const [weekStart, weekEnd] = periodRange('week', localDay());
+  const datedAccounts = accounts.filter(w => w.created_at && Number.isFinite(Date.parse(w.created_at)));
+  const newThisWeek = datedAccounts.filter(w => { const day = localDay(new Date(w.created_at)); return day >= weekStart && day <= weekEnd; }).length;
+  const knownDates = datedAccounts.length === accounts.length;
+  const metrics = admin ? [
+    ['people', 'Administradores activos', accounts.length, 'Cuentas vinculadas a un RUT'],
+  ] : [
+    ['people', 'Trabajadores activos', accounts.length, 'Personas registrando trabajo'],
+    ['addPerson', 'Nuevos esta semana', knownDates ? newThisWeek : '—', knownDates ? 'Trabajadores activos agregados' : 'Fecha de alta no disponible', true],
+    ['report', 'Registros asignados', reportCount ?? '—', reportCount == null ? 'Conteo no disponible' : 'Total de registros de trabajo'],
+  ];
+  const add = () => button(admin ? '＋ Añadir administrador' : '＋ Añadir trabajador', admin ? 'new-admin' : 'new-worker', '', 'primary');
+  const label = admin ? 'administradores' : 'trabajadores';
+  const emptyState = `<tr><td colspan="4" class="people-empty-cell"><div class="people-empty"><div class="empty-team-icon">${visualIcon('addPerson')}</div><h2>No hay ${label} activos</h2><p>${admin ? 'Aún no tienes administradores registrados en el sistema.<br>Añade el primer administrador para comenzar a gestionar los accesos.' : 'Añade a la primera persona de tu equipo para comenzar a registrar el trabajo diario.'}</p>${add()}</div></td></tr>`;
+  shell(`${metricCards(metrics, 'people-metrics')}<section class="people-panel" aria-labelledby="people-list-title"><div class="people-toolbar"><div><h2 id="people-list-title">Lista de ${label}</h2><p>${admin ? 'El RUT identifica la cuenta; sus permisos se verifican en el servidor.' : 'Personas que registran el trabajo diario en los campos.'}</p></div>${add()}</div>${pending.length ? '<div class="demo-banner">Las cuentas creadas con correo deben asociarse a un RUT para usar el nuevo ingreso. Su contraseña actual se conserva.</div>' : ''}<div class="table-wrap people-table"><table><thead><tr><th scope="col">${admin ? 'Administrador' : 'Trabajador'}</th><th scope="col">RUT</th><th scope="col">N.º celular</th><th scope="col">Acciones</th></tr></thead><tbody>${accounts.map(w => `<tr><td><div class="report-person"><span class="person-avatar" aria-hidden="true">${escape(String(w.name || '').trim().split(/\s+/).slice(0, 2).map(part => [...part][0] || '').join(''))}</span><div><strong>${escape(w.name)}</strong>${cloud && w.user_id === user.id ? '<small>Tu cuenta</small>' : ''}</div></div></td><td>${escape(w.rut)}</td><td>${w.phone ? `<a class="person-phone" href="tel:${escape(w.phone.replace(/[^+\d]/g, ''))}">${escape(w.phone)}</a>` : '—'}</td><td><div class="people-actions">${button(`${visualIcon('edit')}<span>Editar</span>`, admin ? 'edit-admin' : 'edit-worker', w.id)}${cloud && w.user_id === user.id ? '' : button(`${visualIcon('trash')}<span>Eliminar</span>`, admin ? 'archive-admin' : 'archive-worker', w.id, 'danger')}</div></td></tr>`).join('')}${pending.map(p => `<tr><td><div class="report-person"><span class="person-avatar" aria-hidden="true">${visualIcon('shield')}</span><strong>${p.id === user?.id ? 'Mi cuenta actual' : 'Administrador existente'}</strong></div></td><td><span class="badge progress">Por asociar</span></td><td>—</td><td>${button('Asociar RUT', 'bind-admin', p.id)}</td></tr>`).join('')}${!accounts.length && !pending.length ? emptyState : ''}</tbody></table></div></section>`);
 }
 function accountForm(accountRole, id, bindUser = false) {
   const current = data.workers.find(w => w.id === id);
@@ -108,7 +130,8 @@ function reportTable(reports) {
   if (!reports.length) return empty('No hay registros en este período.');
   return `<div class="table-wrap"><table><thead><tr><th>Fecha / registro</th><th>Trabajador / responsable</th><th>Campo / etapa</th><th>Observaciones</th><th>Foto</th></tr></thead><tbody>${reports.map(r => {
     const closure = r.kind === 'cycle_closed';
-    return `<tr class="${closure ? 'cycle-closure-row' : ''}"><td>${r.work_day ? date(r.work_day) : 'Fecha de cierre no disponible'}<small>${r.recovered ? 'Cierre anterior recuperado' : `${closure ? 'Cerrado' : 'Recibido'}: ${date(r.created_at)}`}</small></td><td><strong>${escape(r.worker_name)}</strong>${r.rut ? `<small>${escape(r.rut)}</small>` : ''}</td><td><strong>${escape(r.field_name)}</strong><small>${escape(r.task_name)} · Ciclo ${r.cycle}</small>${closure ? '<span class="badge complete closure-badge">Ciclo completado</span>' : ''}</td><td class="notes">${escape(r.notes || 'Sin observaciones')}</td><td>${r.photo_path || (!cloud && r.photo) ? button('Ver foto', 'photo', r.id) : '—'}</td></tr>`;
+    const initials = String(r.worker_name || '').trim().split(/\s+/).slice(0, 2).map(part => [...part][0] || '').join('');
+    return `<tr class="${closure ? 'cycle-closure-row' : ''}"><td><strong>${r.work_day ? date(r.work_day) : 'Fecha de cierre no disponible'}</strong><small>${r.recovered ? 'Cierre anterior recuperado' : `${closure ? 'Cerrado' : 'Recibido'}: ${date(r.created_at)}`}</small></td><td><div class="report-person"><span class="person-avatar" aria-hidden="true">${closure ? visualIcon('people') : escape(initials)}</span><div><strong>${escape(r.worker_name)}</strong>${r.rut ? `<small>${escape(r.rut)}</small>` : ''}</div></div></td><td><strong>${escape(r.field_name)}</strong><small>${escape(r.task_name)} · Ciclo ${r.cycle}</small>${closure ? `<span class="badge complete closure-badge">${visualIcon('check')} Ciclo completado</span>` : ''}</td><td class="notes">${escape(r.notes || 'Sin observaciones')}</td><td>${r.photo_path || (!cloud && r.photo) ? button(`${visualIcon('photo')}<span>Ver foto</span>`, 'photo', r.id) : '—'}</td></tr>`;
   }).join('')}</tbody></table></div>`;
 }
 function reportCriteria() {
@@ -117,6 +140,7 @@ function reportCriteria() {
 }
 async function renderReports() {
   shell(`<div class="report-filters"><label>Período<select id="period">${[['day', 'Día'], ['week', 'Semana'], ['month', 'Mes'], ['year', 'Año']].map(([v, l]) => `<option value="${v}" ${filters.period === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Fecha de referencia<input id="filter-day" type="date" value="${filters.day}" required/></label><label>Campo<select id="filter-field"><option value="">Todos los campos</option>${data.fields.map(f => `<option value="${f.id}" ${filters.field === f.id ? 'selected' : ''}>${escape(f.name)}</option>`).join('')}</select></label><label>Trabajador<select id="filter-worker"><option value="">Todo el equipo</option>${data.workers.map(w => `<option value="${w.id}" ${filters.worker === w.id ? 'selected' : ''}>${escape(w.name)}</option>`).join('')}</select></label>${button('Actualizar', 'refresh-reports')}${button('Imprimir / PDF', 'print', '', 'primary')}</div><section id="report-results" aria-live="polite"></section>`);
+  for (const [action, icon] of [['refresh-reports', 'refresh'], ['print', 'print']]) document.querySelector(`[data-action="${action}"]`).insertAdjacentHTML('afterbegin', visualIcon(icon));
   for (const [id, key] of [['period', 'period'], ['filter-day', 'day'], ['filter-field', 'field'], ['filter-worker', 'worker']]) document.getElementById(id).onchange = event => {
     if (event.target.value || key !== 'day') { filters[key] = event.target.value; reportPage.page = 0; updateReportPage(); }
   };
@@ -127,7 +151,7 @@ async function updateReportPage() {
   reportAbort?.abort(); reportAbort = new AbortController();
   const signal = reportAbort.signal, version = ++reportVersion;
   reportPage.loading = true; slot.setAttribute('aria-busy', 'true');
-  slot.innerHTML = '<p class="hint">Cargando registros…</p>';
+  slot.innerHTML = `<div class="loading-inline" role="status">${spinner}<span>Cargando registros…</span></div>`;
   const print = document.querySelector('[data-action="print"]'); if (print) print.disabled = true;
   try {
     const criteria = reportCriteria();
@@ -137,7 +161,7 @@ async function updateReportPage() {
     Object.assign(reportPage, result, { loading: false }); data.reports = result.rows;
     const from = result.rows.length ? reportPage.page * REPORT_PAGE_SIZE + 1 : 0, to = reportPage.page * REPORT_PAGE_SIZE + result.rows.length;
     const total = result.total == null ? (result.hasNext ? `${to}+` : to) : result.total;
-    slot.innerHTML = `<div class="print-heading"><h2>AgroCamp · Reporte de actividad</h2><p>${date(criteria.start)} — ${date(criteria.end)} · Mostrando ${from}–${to} de ${total} registros · ${escape(data.fields.find(f => f.id === filters.field)?.name || 'Todos los campos')} · ${escape(data.workers.find(w => w.id === filters.worker)?.name || 'Todo el equipo')}</p></div>${reportTable(result.rows)}<div class="report-pagination" aria-label="Paginación de registros"><button type="button" class="secondary" data-action="reports-prev" ${reportPage.page === 0 ? 'disabled' : ''}>← Anterior</button><span>Página ${reportPage.page + 1}${result.total != null ? ` de ${Math.max(1, Math.ceil(result.total / REPORT_PAGE_SIZE))}` : ''}</span><button type="button" class="secondary" data-action="reports-next" ${!result.hasNext ? 'disabled' : ''}>Siguiente →</button></div>`;
+    slot.innerHTML = `${reportMetrics(result, total)}<div class="print-heading"><h2>AgroCamp · Reporte de actividad</h2><p>${date(criteria.start)} — ${date(criteria.end)} · Mostrando ${from}–${to} de ${total} registros · ${escape(data.fields.find(f => f.id === filters.field)?.name || 'Todos los campos')} · ${escape(data.workers.find(w => w.id === filters.worker)?.name || 'Todo el equipo')}</p></div>${reportTable(result.rows)}<div class="report-pagination" aria-label="Paginación de registros"><button type="button" class="secondary" data-action="reports-prev" ${reportPage.page === 0 ? 'disabled' : ''}>← Anterior</button><span>Página ${reportPage.page + 1}${result.total != null ? ` de ${Math.max(1, Math.ceil(result.total / REPORT_PAGE_SIZE))}` : ''}</span><button type="button" class="secondary" data-action="reports-next" ${!result.hasNext ? 'disabled' : ''}>Siguiente →</button></div>`;
     applyHeroStyles(slot);
   } catch (error) {
     if (signal.aborted || version !== reportVersion || !slot.isConnected) return;
@@ -156,7 +180,7 @@ async function printReports(target) {
   let handedToPrinter = false, cleanup = null;
   try {
     toast('Preparando reporte completo…');
-    const rows = await getAllReports(criteria, { signal: printAbort.signal });
+    const rows = await withLoading('Preparando reporte completo…', () => getAllReports(criteria, { signal: printAbort.signal }), target);
     if (cloud) { const { data: session } = await supabase.auth.getSession(); if (session.session?.user.id !== actor) return; }
     if (printAbort.signal.aborted || role !== 'admin' || page !== 'reports' || user?.id !== actor || !data) return;
     document.querySelector('#print-report')?.remove();
@@ -174,7 +198,7 @@ async function showPhoto(report, force = false) {
   if (!report) throw new Error('Actualiza los registros para volver a abrir la foto.');
   const dialog = document.querySelector('#modal'), version = ++photoVersion;
   dialog.classList.add('photo-dialog'); dialog.setAttribute('aria-labelledby', 'photo-title');
-  dialog.innerHTML = `<h2 id="photo-title">${escape(report.field_name)} · ${escape(report.task_name)}</h2><div id="photo-content"><p class="photo-loading" role="status">Cargando foto…</p></div><div class="photo-footer"><button class="secondary" type="button" id="close-photo">Cerrar</button></div>`;
+  dialog.innerHTML = `<h2 id="photo-title">${escape(report.field_name)} · ${escape(report.task_name)}</h2><div id="photo-content"><div class="loading-inline" role="status">${spinner}<span>Cargando foto…</span></div></div><div class="photo-footer"><button class="secondary" type="button" id="close-photo">Cerrar</button></div>`;
   applyHeroStyles(dialog);
   dialog.onclick = event => { if (!event.target.closest('.full-photo,[data-action="retry-photo"]')) dialog.close(); };
   if (!dialog.open) dialog.showModal();
@@ -187,11 +211,12 @@ async function showPhoto(report, force = false) {
     if (!dialog.isConnected || !dialog.open || version !== photoVersion) return;
     const image = document.createElement('img'); image.className = 'full-photo'; image.alt = `Foto del entorno registrada por ${report.worker_name}`;
     image.onerror = () => unavailable('No se pudo cargar la foto. Revisa la conexión y vuelve a intentar.');
-    image.src = url; document.querySelector('#photo-content').replaceChildren(image);
+    image.onload = () => { if (dialog.isConnected && dialog.open && version === photoVersion) document.querySelector('#photo-content').replaceChildren(image); };
+    image.src = url;
   } catch (error) { unavailable(error.message); }
 }
 async function renderEntry(version) {
-  const pending = (await queue()).filter(r => !cloud || r.user_id === user?.id);
+  const pending = (await withLoading('Cargando jornada…', () => queue())).filter(r => !cloud || r.user_id === user?.id);
   if (version !== viewVersion || role !== 'worker' || !data) return;
   const worker = cloud ? data.workers.find(w => w.user_id === user.id) : null;
   shell(`<div class="entry-intro"><h2>Registra el trabajo de hoy</h2><p>Unos pocos datos para mantener al equipo conectado.</p></div><form id="entry-form" class="entry-form"><label>RUT del trabajador<input name="rut" placeholder="12.345.678-5" value="${escape(worker?.rut || '')}" ${cloud ? 'readonly' : ''} required autocomplete="username"/></label><label>Campo<select name="field" required><option value="">Selecciona un campo</option>${activeFields().filter(f => !f.closed).map(f => `<option value="${f.id}">${escape(f.name)}</option>`).join('')}</select></label><label>Etapa realizada<select name="task" required><option value="">Primero selecciona un campo</option></select></label><div id="stage-help" class="hint">La etapa permanecerá en proceso hasta que comience la siguiente.</div><label>Fecha de trabajo<input name="day" type="date" value="${localDay()}" max="${localDay()}" required/></label><label>Observaciones<textarea name="notes" maxlength="2000" rows="3" placeholder="Ej.: Falta regar el sector norte."></textarea></label><label class="photo-picker">Foto del entorno<input name="photo" type="file" accept="image/*" aria-describedby="photo-status" required/><span>Usa las opciones de cámara, galería o archivos de tu celular</span></label><p id="photo-status" class="hint" role="status" aria-live="polite">La foto se optimizará antes de enviarla (máximo 300 KB).</p><img id="photo-preview" class="photo-preview" alt="Vista previa de la foto optimizada" hidden/><button class="primary submit" type="submit">Enviar registro →</button><p class="hint">Si no hay señal, se guardará pendiente en este dispositivo.</p></form><section class="pending"><div class="section-title"><h2>Pendientes de envío (${pending.length})</h2>${button('Sincronizar', 'sync')}</div>${pending.map(r => `<div class="pending-item"><strong>${escape(r.field_name)} · ${date(r.work_day)}</strong><span>${escape(r.error || 'Pendiente de conexión')}</span>${button('Descartar', 'discard', r.id, 'danger')}</div>`).join('') || '<p class="muted">Todos tus registros están enviados.</p>'}</section>`);
@@ -203,7 +228,7 @@ async function renderEntry(version) {
     const version = ++selection;
     selectedFile = file; preview.hidden = true; preview.removeAttribute('src');
     if (!file) { preparation = null; photoStatus.textContent = 'La foto se optimizará antes de enviarla (máximo 300 KB).'; submit.disabled = busy; return; }
-    submit.disabled = true; photoStatus.textContent = 'Optimizando foto…';
+    submit.disabled = true; photoStatus.innerHTML = `${spinner} Optimizando foto…`;
     preparation = optimizePhoto(file);
     preparation.then(photo => {
       if (version !== selection || !form.isConnected) return;
@@ -223,7 +248,9 @@ async function renderEntry(version) {
   };
   form.elements.photo.onchange = () => preparePhoto(form.elements.photo.files[0]);
   form.onsubmit = async event => {
-    event.preventDefault(); if (busy) return; busy = true; form.querySelector('[type=submit]').disabled = true;
+    event.preventDefault(); if (busy) return; busy = true;
+    const finish = beginLoading(navigator.onLine ? 'Enviando registro…' : 'Guardando registro en el dispositivo…', submit);
+    form.setAttribute('aria-busy', 'true');
     try {
       const rut = normalizeRut(form.elements.rut.value); if (!validRut(rut)) throw new Error('Revisa el RUT: el dígito verificador no coincide.');
       const worker = data.workers.find(w => w.rut === rut && w.active && w.role !== 'admin'); if (!worker) throw new Error('El trabajador no está registrado o está eliminado.');
@@ -239,7 +266,7 @@ async function renderEntry(version) {
       data = await load(); await render();
       const remains = (await queue()).some(r => r.id === report.id);
       toast(remains ? 'Registro guardado pendiente de envío. Revisa la lista de pendientes.' : 'Registro recibido. La etapa está en proceso.');
-    } catch (error) { toast(error.message, true); } finally { busy = false; if (form.isConnected) form.querySelector('[type=submit]').disabled = false; }
+    } catch (error) { toast(error.message, true); } finally { busy = false; finish(); form.removeAttribute('aria-busy'); }
   };
 }
 function modal(title, content, submit) {
@@ -247,11 +274,24 @@ function modal(title, content, submit) {
   const dialog = document.querySelector('#modal'); dialog.innerHTML = `<form id="modal-form"><div class="modal-heading"><h2>${title}</h2><button type="button" aria-label="Cerrar" id="close-modal">×</button></div>${content}<div class="modal-footer"><button type="button" id="cancel-modal" class="secondary">Cancelar</button><button type="submit" class="primary">Guardar</button></div><p id="modal-error" role="alert"></p></form>`;
   applyHeroStyles(dialog);
   dialog.showModal(); document.querySelector('#close-modal').onclick = document.querySelector('#cancel-modal').onclick = () => dialog.close();
-  document.querySelector('#modal-form').onsubmit = async event => { event.preventDefault(); const btn = event.target.querySelector('[type=submit]'); btn.disabled = true; try { await submit(new FormData(event.target)); dialog.close(); data = await load(); await render(); toast('Cambios guardados.'); } catch (error) { document.querySelector('#modal-error').textContent = error.message; btn.disabled = false; } };
+  document.querySelector('#modal-form').onsubmit = async event => {
+    event.preventDefault(); const form = event.target, btn = form.querySelector('[type=submit]');
+    if (btn.disabled) return;
+    const finish = beginLoading('Guardando cambios…', btn);
+    form.setAttribute('aria-busy', 'true');
+    const preventClose = event => event.preventDefault(); dialog.addEventListener('cancel', preventClose);
+    const closeButtons = [document.querySelector('#close-modal'), document.querySelector('#cancel-modal')];
+    closeButtons.forEach(button => button.disabled = true);
+    try { await submit(new FormData(form)); dialog.close(); data = await load(); await render(); toast('Cambios guardados.'); }
+    catch (error) { const message = dialog.querySelector('#modal-error'); if (message) message.textContent = error.message; else toast(error.message, true); }
+    finally { finish(); form.removeAttribute('aria-busy'); dialog.removeEventListener('cancel', preventClose); closeButtons.forEach(button => button.disabled = false); }
+  };
 }
 async function handleClick(event) {
-  const target = event.target.closest('[data-action]'); if (!target) return;
+  const target = event.target.closest('[data-action]'); if (!target || target.disabled) return;
   const { action, id } = target.dataset;
+  const loadingActions = { sync: 'Sincronizando registros…', logout: 'Cerrando sesión…', 'refresh-view': 'Actualizando datos…', 'archive-worker': 'Guardando cambios…', 'archive-admin': 'Guardando cambios…', 'archive-field': 'Guardando cambios…', 'archive-task': 'Guardando cambios…', 'close-cycle': 'Cerrando ciclo…', 'new-cycle': 'Iniciando ciclo…', discard: 'Descartando pendiente…' };
+  const finish = loadingActions[action] ? beginLoading(loadingActions[action], target) : null;
   try {
     if (action === 'open-menu') { openSidebar(); return; }
     if (action === 'close-menu') { closeSidebar(); return; }
@@ -302,7 +342,7 @@ async function handleClick(event) {
       if (action === 'new-cycle') { if (!confirm('¿Iniciar un nuevo ciclo? Se conservará el anterior.')) return; await save('fields', { ...f, cycle: f.cycle + 1, current_task: null, stage_started: null, closed: false }); }
     }
     data = await load(); await render(); toast(action === 'close-cycle' ? 'Ciclo completado. Fin de ciclo añadido a los registros.' : 'Cambios guardados.');
-  } catch (error) { toast(error.message, true); }
+  } catch (error) { toast(error.message, true); } finally { finish?.(); }
 }
 function login() {
   viewVersion++; reportVersion++; reportAbort?.abort(); printAbort?.abort(); photoVersion++;
@@ -315,15 +355,18 @@ function login() {
   applyHeroStyles(app);
   app.onclick = handleClick;
   document.querySelector('#login-form').onsubmit = async event => {
-    event.preventDefault(); const form = event.target, btn = form.querySelector('button'); btn.disabled = true;
+    event.preventDefault(); const form = event.target, btn = form.querySelector('button'); if (btn.disabled) return;
+    const finish = beginLoading('Ingresando…', btn);
     try {
       if (setup) { const { error } = await supabase.auth.signInWithPassword({ email: form.elements.identity.value.trim(), password: form.elements.password.value }); if (error) throw error; }
       else { const rut = normalizeRut(form.elements.identity.value); if (!validRut(rut)) throw new Error('Revisa el RUT: el dígito verificador no coincide.'); await signInWithRut(rut, form.elements.password.value); }
       await start();
-    } catch (error) { document.querySelector('#login-error').textContent = error.message; btn.disabled = false; }
+    } catch (error) { const message = document.querySelector('#login-error'); if (message) message.textContent = error.message; }
+    finally { finish(); }
   };
 }
 async function start() {
+  const finish = beginLoading('Cargando datos…');
   try {
     if (cloud) {
       const { data: session } = await supabase.auth.getSession(); if (!session.session) return login(); user = session.session.user;
@@ -345,6 +388,7 @@ async function start() {
     }
     await render();
   } catch (error) { app.innerHTML = `<div class="login"><h1>No pudimos cargar los datos</h1><p>${escape(error.message)}</p><button id="retry" class="primary">Reintentar</button></div>`; document.querySelector('#retry').onclick = start; }
+  finally { finish(); }
 }
 initializeInstallTracking(refreshInstallControl);
 window.addEventListener('hashchange', () => {
